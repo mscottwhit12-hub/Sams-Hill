@@ -81,7 +81,13 @@ let camMode = store.get('cam', 'head');
 
 // ---------------- renderer & adaptive quality ----------------
 const isTouch = matchMedia('(pointer: coarse)').matches;
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// some GPUs/browsers refuse the high-performance or antialiased context inside an iframe: fall back step by step
+const renderer = (() => {
+  for (const opt of [{ antialias: true, powerPreference: 'high-performance' }, { antialias: true }, { antialias: false }, { antialias: false, failIfMajorPerformanceCaveat: false, powerPreference: 'low-power' }]) {
+    try { return new THREE.WebGLRenderer(opt); } catch (e) { console.warn('WebGL context failed with', opt, e); }
+  }
+  throw new Error('WebGL is not available in this browser (3D graphics are turned off or blocked).');
+})();
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
@@ -1859,6 +1865,7 @@ function updateCamera(dt, gy) {
 // =====================================================================
 let forcedSlide = false, mTick = 0, lastTime = performance.now(), lastScore = -1, lastSpeed = -1, lastSteep = -1, fpsT = 0, fpsN = 0;
 function frame(now) {
+  if (!window.__SS_OK) { window.__SS_OK = true; const be = document.getElementById('bootErr'); if (be) be.remove(); }
   const t0 = performance.now();
   const raw = Math.max(0, (now - lastTime) / 1000); lastTime = now;
   const rdt = Math.min(raw, 1 / 20) * (DEBUG.ts || 1);
