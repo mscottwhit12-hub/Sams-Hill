@@ -23,7 +23,7 @@ Needs only Python 3 (standard library).
 | `tools/build.py` | Inlines everything into `dist/index.html`. |
 | `game.json`, `thumbnail.webp` | Wispwoods library metadata, copied into the build. |
 | `ww-test.html` | Sandbox harness that mimics Wispwoods' iframe. |
-| `.github/workflows/release.yml` | Builds and publishes `game.zip` on every `v*` tag. |
+| `.github/workflows/release.yml` | On every push to `main`, publishes `game.zip` as release `v<version>` if that version is new. |
 
 ## Wispwoods
 
@@ -33,9 +33,9 @@ Needs only Python 3 (standard library).
 
 ### Release
 
-1. Merge to `main`.
-2. `git tag v1.0.1 && git push origin v1.0.1`
-3. The workflow builds `game.zip` and creates the release; the version in `game.json` is set from the tag.
+1. Raise `version` in `game.json` (e.g. `1.0.0` → `1.0.1`).
+2. Merge to `main`.
+3. The workflow builds `game.zip` and publishes release `v1.0.1` (it skips if that version already exists).
 4. Wispwoods → Manage shows the update.
 
 ### Test in the sandbox

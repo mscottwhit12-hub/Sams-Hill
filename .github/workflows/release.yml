@@ -1,13 +1,18 @@
-# Builds the game and publishes it as a GitHub Release whenever a version tag (v1.0.0, v1.0.1, ...) is pushed.
-# Wispwoods installs the newest release's game.zip, so every tag you push becomes an available update.
+# Builds the game and publishes it as a GitHub Release, so Wispwoods can install it from the repo link.
+#
+# Runs on every push to main. The release is named after "version" in game.json (1.0.0 -> tag v1.0.0):
+# - new version  -> builds game.zip and publishes a release (Wispwoods shows it as an update)
+# - same version -> nothing to publish, the run just stops
+# So: to ship an update, raise "version" in game.json and merge to main. No manual tags needed.
 name: Release
 
 on:
   push:
-    tags: ["v*"]                 # only version tags trigger a release, normal pushes do not
+    branches: [main]             # every change that lands on main
+  workflow_dispatch:             # adds a "Run workflow" button on the Actions tab, for a manual re-run
 
 permissions:
-  contents: write                # lets the built-in github.token create the release; no personal token needed
+  contents: write                # lets the built-in github.token create the tag and release; no personal token needed
 
 jobs:
   release:
@@ -15,25 +20,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The version in game.json is taken from the tag (v1.2.3 -> 1.2.3), so the two can never disagree.
-      - name: Stamp version from tag
+      - name: Read version from game.json
+        id: v
+        run: echo "tag=v$(python3 -c 'import json; print(json.load(open("game.json"))["version"])')" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if this version is already released
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          python3 - "$VERSION" <<'PY'
-          import json, sys
-          p = 'game.json'
-          d = json.load(open(p))
-          d['version'] = sys.argv[1]
-          json.dump(d, open(p, 'w'), indent=2)
-          PY
+          if gh release view "${{ steps.v.outputs.tag }}" > /dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "${{ steps.v.outputs.tag }} already released; bump version in game.json to publish an update."
+          fi
 
       - name: Build
+        if: steps.check.outputs.skip != 'true'
         run: python3 tools/build.py          # writes dist/index.html, dist/game.json, dist/thumbnail.webp
 
       - name: Zip
+        if: steps.check.outputs.skip != 'true'
         run: cd dist && zip -r ../game.zip .   # zip the folder's contents so index.html sits at the zip root
 
       - name: Publish release
+        if: steps.check.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" game.zip --title "$GITHUB_REF_NAME" --generate-notes
+        # creates the tag on this exact commit and attaches game.zip
+        run: gh release create "${{ steps.v.outputs.tag }}" game.zip --target "$GITHUB_SHA" --title "${{ steps.v.outputs.tag }}" --generate-notes
