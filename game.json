@@ -2,7 +2,7 @@
   "id": "sams-scramble",
   "name": "Sam's Scramble",
   "description": "Run, jump and slide as Sam the cat through fields, backyards, basements and the neighbourhood. Finish missions to level up and unlock new stages.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "thumbnail": "thumbnail.webp",
   "features": { "saves": true, "highScores": true },
   "input": ["keyboard", "touch"]
