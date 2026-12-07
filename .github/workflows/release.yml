@@ -1,0 +1,39 @@
+# Builds the game and publishes it as a GitHub Release whenever a version tag (v1.0.0, v1.0.1, ...) is pushed.
+# Wispwoods installs the newest release's game.zip, so every tag you push becomes an available update.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]                 # only version tags trigger a release, normal pushes do not
+
+permissions:
+  contents: write                # lets the built-in github.token create the release; no personal token needed
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The version in game.json is taken from the tag (v1.2.3 -> 1.2.3), so the two can never disagree.
+      - name: Stamp version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          python3 - "$VERSION" <<'PY'
+          import json, sys
+          p = 'game.json'
+          d = json.load(open(p))
+          d['version'] = sys.argv[1]
+          json.dump(d, open(p, 'w'), indent=2)
+          PY
+
+      - name: Build
+        run: python3 tools/build.py          # writes dist/index.html, dist/game.json, dist/thumbnail.webp
+
+      - name: Zip
+        run: cd dist && zip -r ../game.zip .   # zip the folder's contents so index.html sits at the zip root
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" game.zip --title "$GITHUB_REF_NAME" --generate-notes
