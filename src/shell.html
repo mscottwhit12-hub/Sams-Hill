@@ -231,6 +231,11 @@ button.secondary{background:var(--wood);color:#fff;box-shadow:inset 0 3px 0 rgba
 #hud .cans svg{width:44px;height:48px}
 #btns div{background:var(--wood);border:3px solid var(--bark);box-shadow:inset 0 3px 0 rgba(255,236,190,.55),0 4px 0 var(--bark);width:46px;height:46px}
 #btns div svg{width:24px;height:24px}
+#pounce{--m:0%;position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;z-index:6;cursor:pointer;touch-action:none;display:grid;place-items:center;border:4px solid var(--bark);background:radial-gradient(circle,#A9652A 0 56%,transparent 57%),conic-gradient(var(--gold) var(--m),#3a2412 0);box-shadow:inset 0 3px 0 rgba(255,236,190,.35),0 5px 0 var(--bark)}
+#pounce.hidden{display:none}#pounce svg{width:48px;height:48px;opacity:.6}#pounce b{position:absolute;right:-4px;bottom:-4px;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font:400 16px 'Lilita One',sans-serif;color:#fff;text-shadow:var(--ol);background:var(--wood);border:3px solid var(--bark)}
+#pounce.ready{background:radial-gradient(circle,#F08A24 0 56%,transparent 57%),conic-gradient(var(--gold) 100%,#0000);animation:pready .8s ease-in-out infinite alternate}#pounce.ready svg{opacity:1}#pounce.no{animation:pno .25s}
+@keyframes pready{to{transform:scale(1.09);box-shadow:inset 0 3px 0 rgba(255,236,190,.6),0 5px 0 var(--bark),0 0 30px #ffc04a}}@keyframes pno{30%{transform:translateX(-6px)}70%{transform:translateX(6px)}}
+@media (pointer:coarse){#pounce b{display:none}}@media (prefers-reduced-motion:reduce){#pounce.ready,#pounce.no{animation:none}}
 #pauseBtn{background:linear-gradient(180deg,#E0504F,#B8282F 60%,#8E1A22)!important;border-color:#3A0C10!important;box-shadow:inset 0 3px 0 rgba(255,200,200,.5),0 4px 0 #3A0C10!important}
 #mTrack div{background:var(--wood);border:2px solid var(--bark);color:var(--txt);border-radius:10px;font-weight:900;box-shadow:0 3px 0 var(--bark)}
 #mTrack div.done{background:var(--green);border-color:#1E3A12;color:#fff;text-shadow:var(--ol)}
@@ -259,6 +264,7 @@ body.winter button,body.winter #btns div,body.winter #hud .chip{box-shadow:inset
 <div id="stageCard"><b></b><small></small></div>
 <div id="toast"></div>
 <div id="mBanner"></div>
+<div id="pounce" class="hidden" role="button" title="Pounce (E)"><svg viewBox="0 0 48 48"><g fill="#FFF4E4" stroke="#1E2A3A" stroke-width="2.5"><ellipse cx="24" cy="32" rx="11" ry="9"/><ellipse cx="10.5" cy="22" rx="4.6" ry="6"/><ellipse cx="19" cy="13.5" rx="4.6" ry="6.2"/><ellipse cx="29" cy="13.5" rx="4.6" ry="6.2"/><ellipse cx="37.5" cy="22" rx="4.6" ry="6"/></g></svg><b>E</b></div>
 <div id="btns"><div id="camBtn" title="Camera (C)">🎥</div><div id="muteBtn" title="Mute (M)">🔊</div><div id="pauseBtn" title="Pause (P)"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="#FFF4E4" stroke="#3A0C10" stroke-width="2"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="#FFF4E4" stroke="#3A0C10" stroke-width="2"/></svg></div></div>
 <div id="fps" class="hidden"></div>
 <div id="devBtn" title="Developer mode">🛠️</div>
@@ -280,8 +286,8 @@ body.winter button,body.winter #btns div,body.winter #hud .chip{box-shadow:inset
   <div class="row"><button id="guideBtn" class="secondary small-btn">📖 Guide</button><button id="tutAgain" class="secondary small-btn">❓ How to play</button></div>
   <div class="keys">
     <div><b>← →</b> steer (in the air too) · <b>↑ / Space</b> jump, hold = higher, again = twist-jump, hold in air = glide</div>
-    <div><b>↓</b> dive in the air · slide on the ground · <b>C</b> camera · <b>P</b> pause</div>
-    <div>🎮 Controller: stick/D-pad steer · <b>A</b> jump · <b>B</b>/<b>RT</b> slide &amp; dive · <b>Y</b> camera</div>
+    <div><b>↓</b> dive in the air · slide on the ground · <b>E</b> pounce · <b>C</b> camera · <b>P</b> pause</div>
+    <div>🎮 Controller: stick/D-pad steer · <b>A</b> jump · <b>B</b>/<b>RT</b> slide &amp; dive · <b>X</b> pounce · <b>Y</b> camera</div>
   </div>
   <p class="small" id="touchHint">Touch: hold left/right to steer · swipe up to jump/glide · swipe down to dive/slide</p>
 </div></div>
@@ -297,9 +303,11 @@ body.winter button,body.winter #btns div,body.winter #hud .chip{box-shadow:inset
 <div id="settings" class="panel side hidden"><div class="card">
   <h1 style="font-size:30px">Settings</h1>
   <div class="set"><span>Graphics</span><div class="seg"><button data-set="q:auto">Auto</button><button data-set="q:high">High</button><button data-set="q:low">Low</button></div></div>
+  <div class="set"><span>Glow &amp; light rays</span><div class="seg"><button data-set="fx:true">On</button><button data-set="fx:false">Off</button></div></div>
   <div class="set"><span>Motion blur</span><div class="seg"><button data-set="blur:true">On</button><button data-set="blur:false">Off</button></div></div>
   <div class="set"><span>Camera</span><div class="seg"><button data-set="cam:head">Head</button><button data-set="cam:chase">Chase</button></div></div>
   <div class="set"><span>Sound</span><div class="seg"><button data-set="snd:true">On</button><button data-set="snd:false">Off</button></div></div>
+  <div class="set"><span>Music</span><div class="seg"><button data-set="music:true">On</button><button data-set="music:false">Off</button></div></div>
   <div class="set"><span>FPS counter</span><div class="seg"><button data-set="fps:true">On</button><button data-set="fps:false">Off</button></div></div>
   <div class="row"><button id="setBack">Done</button><button id="resetBtn" class="secondary">Reset progress</button></div>
 </div></div>

@@ -21,6 +21,8 @@ const SOLID = {
   logplat: { hx: 0.55, z0: -3.5, z1: 3.5, top: () => 1.07 },
   shelf: { hx: 1.5, z0: -2.1, z1: 2.05, top: () => 1.45 },
 };
+const LEAFY = new Set(['tree', 'bush', 'pine', 'oak', 'birch', 'hydrangea']);
+const GLOSSY = new Set(['car', 'rarecar', 'boxtruck', 'truck', 'zeroturn', 'mower', 'tractor', 'washer', 'toolchest', 'grill', 'bike', 'hydrant', 'tv', 'paint', 'heater', 'plunge', 'kiddiepool', 'goldfish', 'pu_magnet', 'pu_mariachi']);   // painted metal & enamel; everything else is matte
 const OBJ = {};   // stage props register here (see stages.js)
 let lastSol = null;
 // solids Sam is currently underneath; heights of his body when running vs sliding (measured from the skeleton)
@@ -80,10 +82,10 @@ function makeObj(type) {
   const root = new THREE.Group(), def = OBJ[type];
   if (def) {
     const body = new THREE.Group(); root.add(body); root.userData.body = body;
-    if (def.geo) { const g = typeof def.geo === 'function' ? def.geo() : pick(def.geo); body.add(new THREE.Mesh(g, g.groups.length ? [matFlat, glowMat] : matFlat)); }
+    if (def.geo) { const g = typeof def.geo === 'function' ? def.geo() : pick(def.geo); const M = LEAFY.has(type) ? matLeaf : GLOSSY.has(type) ? matGloss : matFlat; body.add(new THREE.Mesh(g, g.groups.length ? [M, glowMat] : M)); }
     if (def.build) def.build(body, root);
   } else if (type === 'can' || type === 'bale') {
-    const spin = new THREE.Mesh(pick(GEO[type]), matFlat); if (type === 'bale') spin.position.y = 0.6; else spin.scale.setScalar(1.3);
+    const spin = new THREE.Mesh(pick(GEO[type]), type === 'can' ? matGloss : matFlat); if (type === 'bale') spin.position.y = 0.6; else spin.scale.setScalar(1.3);
     root.add(spin); root.userData.spin = spin;
   } else if (type === 'sheep') {
     const yaw = new THREE.Group(); root.add(yaw); root.userData.yaw = yaw;
@@ -91,7 +93,7 @@ function makeObj(type) {
     const legs = [];
     for (const [x, z] of [[0.25, -0.35], [-0.25, -0.35], [0.25, 0.35], [-0.25, 0.35]]) { const l = new THREE.Mesh(sheepLegGeo, matFlat); l.position.set(x, 0.55, z); yaw.add(l); legs.push(l); }
     root.userData.legs = legs;
-  } else root.add(new THREE.Mesh(pick(GEO[type]), matFlat));
+  } else root.add(new THREE.Mesh(pick(GEO[type]), LEAFY.has(type) ? matLeaf : matFlat));
   const cast = !def || def.cast !== false;
   root.traverse(m => { if (m.isMesh) m.castShadow = cast && !m.userData.noShadow; });
   return root;
