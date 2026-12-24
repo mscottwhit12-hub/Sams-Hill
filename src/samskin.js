@@ -9,7 +9,7 @@
 //  • Corrective shapes keep joints from collapsing (elbow/knee/hock/wrist
 //    fills) and muscles bulge when they work (triceps, thigh, calf).
 // =====================================================================
-const matSamSmooth = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });   // faceted, like the reference
+const matSamSmooth = finish(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'fur');   // faceted, like the reference
 const SAM_FLAT = true;   // keep each facet's own colour (no welding of colours)
 // a smooth loft: stations resampled with Catmull-Rom so the silhouette is round, not stepped
 function loftSmooth(st, sides, sub, jit, seed) {

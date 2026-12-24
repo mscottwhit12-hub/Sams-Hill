@@ -7,6 +7,8 @@ const MDEF = {
   cans_run: { h: "Cans 🥫 float along the course — run through them", t: 'Grab {n} cans in one run', k: 'cans', run: true, ic: '🥫' },
   cans_tot: { h: "Every can you grab counts, across all runs", t: 'Collect {n} cans', k: 'cans', ic: '🥫' },
   jumps: { h: "↑ / Space / swipe up / Ⓐ", t: 'Jump {n} times', k: 'jumps', ic: '⤴️' },
+  pounces: { h: "Fill the paw meter with close calls and cans, then press E / tap the paw", t: 'Pounce {n} times', k: 'pounces', ic: '🐾' },
+  pounceHits: { h: "Aim a pounce straight at obstacles", t: 'Smash {n} things by pouncing', k: 'pounceHits', ic: '💢' },
   twists: { h: "Jump, then press jump again in mid-air", t: 'Twist-jump {n} times', k: 'twists', ic: '🌀' },
   slideT: { h: "Hold ↓ / swipe down / Ⓑ while running", t: 'Slide for {n} seconds', k: 'slideT', ic: '🛷' },
   glideT: { h: "Hold jump while falling", t: 'Glide for {n} seconds', k: 'glideT', ic: '🪂' },
@@ -50,7 +52,7 @@ function genMissions(lvl) {
   // beyond the story levels: three fresh missions, scaling with level
   let rs = PROG.seed * 9301 + lvl * 49297; const rnd = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
   const k = 1 + (lvl - 6) * 0.22;
-  const base = { mariachi: 2, dist_run: 900, cans_run: 60, cans_tot: 300, jumps: 30, twists: 12, slideT: 10, glideT: 12, climbs: 15, near: 10, bigair: 6, d_backyard: 500, d_basement: 500, d_hood: 500, kicks: 6, wickets: 5, bounces: 6, cars: 5, fish: 2, pu: 4, smash: 6, nightD: 600, rare: 1 };
+  const base = { mariachi: 2, dist_run: 900, cans_run: 60, cans_tot: 300, jumps: 30, twists: 12, pounces: 5, pounceHits: 6, slideT: 10, glideT: 12, climbs: 15, near: 10, bigair: 6, d_backyard: 500, d_basement: 500, d_hood: 500, kicks: 6, wickets: 5, bounces: 6, cars: 5, fish: 2, pu: 4, smash: 6, nightD: 600, rare: 1 };
   const pool = Object.keys(base).filter(id => (!MDEF[id].need || PROG.stages.includes(MDEF[id].need)) && (!MDEF[id].lvl || lvl >= MDEF[id].lvl));
   const out = [];
   while (out.length < 3) { const id = pool[Math.floor(rnd() * pool.length)]; if (out.some(m => m.id === id || MDEF[m.id].k === MDEF[id].k)) continue; const n = MDEF[id].fixed || Math.round(base[id] * k / (base[id] > 50 ? 10 : 1)) * (base[id] > 50 ? 10 : 1); out.push({ id, n, p: 0, done: false, r }); }
@@ -145,9 +147,9 @@ $('homeMissions').addEventListener('click', e => {
 });
 
 // ---------------- settings ----------------
-const SETTINGS = Object.assign({ q: 'auto', blur: true, fps: false }, store.get('settings', {}));
+const SETTINGS = Object.assign({ q: 'auto', blur: true, fx: true, music: true, fps: false }, store.get('settings', {}));
 function applySettings() {
-  post.on = SETTINGS.blur && qLevel < 4;
+  FX.on = SETTINGS.fx && qLevel < 4 && !GFX.plain; post.on = (SETTINGS.blur || FX.on) && qLevel < 4;
   if (SETTINGS.q === 'low') while (qLevel < 3) lowerQuality();
   showFps = SETTINGS.fps; $('fps').classList.toggle('hidden', !showFps);
   document.querySelectorAll('#settings [data-set]').forEach(b => { const [k, v] = b.dataset.set.split(':'); b.classList.toggle('on', String(SETTINGS[k]) === v || (k === 'cam' && camMode === v) || (k === 'snd' && String(!muted) === v)); });
@@ -179,6 +181,7 @@ function pollPad() {
   if (edge(0) || edge(12)) { if (state === 'play') upEdge = true; else if (state === 'menu' || state === 'over') { initAudio(); start(); } else if (state === 'levelup') $('luBtn').click(); }
   if (edge(9)) { if (state === 'play' || state === 'paused') togglePause(); }
   if (edge(3)) setCam(camMode === 'head' ? 'chase' : 'head');
+  if (edge(2) || edge(5)) tryPounce();
   if (edge(1) && state === 'over') toMenu();
   if (edge(2) && state === 'menu') $('shopBtn').click();
   pad.prev = g.buttons.map(b => b.pressed);
@@ -187,6 +190,7 @@ function pollPad() {
 // ---------------- first-run tutorial & field guide ----------------
 const TUT = [
   { ic: '🐈', t: 'Run down Sam\'s Hill', d: 'Steer around obstacles, jump over them, slide under them, or climb right on top. Grab cans 🥫 as you go.' },
+  { ic: '🐾', t: 'Pounce!', d: 'Close calls, cans and tricks fill the paw meter. When it glows, press E (or tap it): Sam leaps and smashes through everything in his way.' },
   { ic: '🎯', t: 'Do 3 missions', d: 'You always have 3 missions. Each one pays cans when it\'s done. Finish all 3 to level up.' },
   { ic: '🔓', t: 'Level up to unlock places', d: 'Levels unlock new stages — the Backyard, the Basement and the neighbourhood — plus power-ups and gear. Your first goal: reach Level 2 to unlock the Backyard!' },
 ];
@@ -200,6 +204,7 @@ $('tutNext').onclick = () => { if (tutI < TUT.length - 1) { tutI++; renderTut();
 function renderGuide() {
   const lvl = PROG.level, row = (ic, t, d, lock) => `<div class="item ${lock ? 'lock' : ''}"><span class="ic">${ic}</span><div class="nm"><b>${t}</b><small>${d}</small></div></div>`;
   let h = '<h3>Pick-ups</h3>' + row('🥫', 'Can of wet food', 'Money for the shop. Missions and level-ups pay extra cans.') + row('🐟', 'Golden fish', 'Rare and glowing — worth 25 cans.');
+  h += '<h3>Ability</h3>' + row('🐾', 'Pounce', 'Fill the paw with close calls, cans and tricks, then press E, X or Shift (Ⓧ on a controller, or tap the paw). Every obstacle smashed in one pounce is worth more than the last.');
   h += '<h3>Power-ups</h3>' + Object.keys(PU_LVL).map(k => row(PU[k].icon, PU[k].name, lvl >= PU_LVL[k] ? PU[k].desc : 'Unlocks at level ' + PU_LVL[k], lvl < PU_LVL[k])).join('');
   h += '<h3>Obstacles</h3>' + row('🧱', 'Hard things', 'Trees, walls, bins, people… hitting them ends the run.') + row('📦', 'Things to climb', 'Boxes, crates, tables, cars, the Crack Shack — run into them and Sam scrambles on top.') +
     row('⤵️', 'Things to slide under', 'Bars, swings, hammocks, tables, sawhorses — hold slide to duck under.') + row('🛏️', 'Bouncy things', 'Beds, bean bags and trampolines launch Sam into the air.');

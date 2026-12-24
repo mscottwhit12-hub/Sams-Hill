@@ -3,21 +3,24 @@
 //  Low-poly faceted dome with twinkling stars, sun & moon, tinted clouds,
 //  window/lamp glow at night, fireflies, snowfall. Indoors swaps to room light.
 // =====================================================================
-const SKYU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uNight: U.uNight, uTime: U.uTime };
+const SKYU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uNight: U.uNight, uTime: U.uTime, uSurf: LOOK.uSurf, uSunD: { value: new V3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 0.9, 0.7) }, uGlow: { value: 1 } };
 const skyMat = new THREE.ShaderMaterial({
   uniforms: SKYU, side: THREE.BackSide, depthWrite: false, fog: false,
-  vertexShader: `uniform vec3 uTop, uHor; varying vec3 vDir; flat varying vec3 vCol;
-    void main(){ vDir = normalize(position); float t = clamp(vDir.y * 1.6, 0.0, 1.0);
-      vCol = mix(uHor, uTop, pow(t, 0.8)) * (vDir.y < 0.0 ? 0.92 : 1.0);
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform float uNight, uTime; varying vec3 vDir; flat varying vec3 vCol;
+  vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform float uNight, uTime, uGlow; uniform vec3 uTop, uHor, uSunD, uSunC; uniform sampler2D uSurf; varying vec3 vDir;
     float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-    void main(){ vec3 col = vCol;
-      if (uNight > 0.01 && vDir.y > 0.02) {
-        vec3 c = floor(vDir * 160.0); float r = h(c);
-        if (r > 0.9965) { vec3 f = fract(vDir * 160.0) - 0.5; float d = length(f);
+    void main(){ vec3 vD = normalize(vDir); float y = max(vD.y, 0.0), sd = max(dot(vD, uSunD), 0.0);
+      vec3 col = mix(uHor, uTop, pow(clamp(y * 1.35, 0.0, 1.0), 0.62));
+      vec2 cp = vD.xz / (y + 0.16);                                                     // brushed high cloud
+      float ci = texture2D(uSurf, cp * vec2(0.05, 0.12) + uTime * 0.0006).b * 0.6 + texture2D(uSurf, cp * vec2(0.11, 0.32) - uTime * 0.0004).a * 0.4;
+      col = mix(col, mix(uHor, uSunC, 0.45), smoothstep(0.52, 0.8, ci) * 0.5 * smoothstep(0.03, 0.22, y) * (1.0 - uNight * 0.85));
+      col = mix(col, uSunC, clamp(uGlow * (0.55 * pow(sd, 26.0) + 0.28 * pow(sd, 5.0) * (1.0 - y * 0.7)), 0.0, 0.85));
+      col *= 1.0 + (texture2D(uSurf, gl_FragCoord.xy / 256.0).r - 0.5) * 0.012;           // a breath of grain, so gradients never band
+      if (uNight > 0.01 && vD.y > 0.02) {
+        vec3 c = floor(vD * 160.0); float r = h(c);
+        if (r > 0.9965) { vec3 f = fract(vD * 160.0) - 0.5; float d = length(f);
           float tw = 0.6 + 0.4 * sin(uTime * (2.0 + r * 5.0) + r * 40.0);
-          col += vec3(1.0, 0.97, 0.9) * smoothstep(0.38, 0.0, d) * uNight * tw * smoothstep(0.02, 0.25, vDir.y); }
+          col += vec3(1.0, 0.97, 0.9) * smoothstep(0.38, 0.0, d) * uNight * tw * smoothstep(0.02, 0.25, vD.y); }
       }
       gl_FragColor = vec4(col, 1.0);
       #include <colorspace_fragment>
@@ -25,7 +28,7 @@ const skyMat = new THREE.ShaderMaterial({
 });
 const skyDome = new THREE.Mesh(new THREE.IcosahedronGeometry(700, 3), skyMat);
 skyDome.renderOrder = -10; skyDome.frustumCulled = false; scene.add(skyDome);
-const sunDisc = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false }));
+const sunDisc = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), new THREE.MeshBasicMaterial({ color: 0xfff7dc, fog: false }));
 sunDisc.scale.set(30, 30, 6); scene.add(sunDisc);
 const moonDisc = new THREE.Mesh(merge([P(Gx.ico1, (c, x, y, z) => c.setHex(hash3(x, y, z) > 0.7 ? 0xc9cfdf : 0xeef1fa), 0, 0, 0)], 0.04), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
 moonDisc.scale.set(18, 18, 4); scene.add(moonDisc);
@@ -33,8 +36,8 @@ const cloudMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading
 const clouds = (() => {
   const parts = [];
   for (let i = 0; i < 16; i++) {
-    const cx = rand(-420, 420), cy = rand(70, 150), cz = rand(-320, -600), n = 4 + randInt(4);
-    for (let j = 0; j < n; j++) { const r = rand(7, 14); parts.push(P(Gx.ico0, 0xffffff, cx + (j - n / 2) * 9 + rand(-3, 3), cy + rand(-2, 4), cz + rand(-5, 5), rand(0, 3), rand(0, 3), 0, r * 1.4, r * 0.8, r)); }
+    const cx = rand(-420, 420), cy = rand(70, 150), cz = rand(-320, -600), n = 6 + randInt(5);
+    for (let j = 0; j < n; j++) { const r = rand(7, 14) * (1 - 0.45 * Math.abs(j / (n - 1) - 0.5) * 2); parts.push(P(Gx.ico1, 0xffffff, cx + (j - n / 2) * 7.5 + rand(-3, 3), cy + rand(0, 5), cz + rand(-5, 5), rand(0, 3), rand(0, 3), 0, r * 1.3, r * 0.85, r)); }
   }
   const m = new THREE.Mesh(merge(parts, 0.06), cloudMat); m.frustumCulled = false; scene.add(m); return m;
 })();
@@ -93,7 +96,7 @@ function updateParticles(dt, dz) {
 const TOD = {
   day: { top: 0x4f9fe0, hor: 0xd4ecf7, hs: 0xfff6e8, hg: 0x6b8f3a, hi: 1.75, sun: 0xfff0d2, si: 2.7, cl: 0xffffff, ce: 0xa9b6c4 },
   dusk: { top: 0x34518f, hor: 0xf4a06a, hs: 0xffd2b0, hg: 0x5a5a3a, hi: 1.3, sun: 0xff9356, si: 1.9, cl: 0xffc7a0, ce: 0x7a5a6a },
-  night: { top: 0x060c22, hor: 0x1a2646, hs: 0x7d8fc4, hg: 0x1b2433, hi: 0.62, sun: 0xa9bcff, si: 0.6, cl: 0x4a5878, ce: 0x161d30 },
+  night: { top: 0x060c22, hor: 0x1a2646, hs: 0x7d8fc4, hg: 0x1b2433, hi: 1.0, sun: 0xa9bcff, si: 1.05, cl: 0x4a5878, ce: 0x161d30 },
   basementF: { hs: 0xfff1dc, hg: 0x7b6450, hi: 1.55, sun: 0xffe9c8, si: 1.7, bg: 0x2a2118 },
 };
 const _ca = new THREE.Color(), _cb = new THREE.Color(), _cc = new THREE.Color();
@@ -132,6 +135,13 @@ function applyTimeOfDay(t, indoor) {
     if (sunDir.y > 0) lightDir.copy(sunDir); else lightDir.copy(sunDir).negate().setY(Math.abs(sunDir.y) + 0.15);
     lightDir.y = Math.max(lightDir.y, 0.55); lightDir.normalize();
   }
+  SKYU.uSunD.value.copy(sunDir); SKYU.uSunC.value.copy(sun.color).lerp(_cc.setHex(0xffffff), 0.25 * wd); SKYU.uGlow.value = 1 - wn;
+  LOOK.uSkyT.value.copy(indoor ? _cc.setHex(0xe8c89a) : SKYU.uTop.value); LOOK.uSkyH.value.copy(indoor ? _cc.setHex(0x6b5540) : SKYU.uHor.value);
+  LOOK.uCloud.value = indoor ? 0 : 1 - wn; LOOK.uWind.value = 1;
+  // grade: noon is clean, dusk leans amber, night leans blue, the basement glows like tungsten
+  postMat.uniforms.uSunC.value.copy(indoor ? _cc.setHex(0xffc27a) : SKYU.uSunC.value);
+  if (indoor) { postMat.uniforms.uLow.value.setRGB(1.0, 0.95, 0.92); postMat.uniforms.uHigh.value.setRGB(1.06, 1.0, 0.9); }
+  else { postMat.uniforms.uLow.value.setRGB(0.95 - 0.07 * wn + 0.03 * wk, 1.0, 1.05 + 0.12 * wn); postMat.uniforms.uHigh.value.setRGB(1.03 + 0.05 * wk, 1.0, 0.96 - 0.05 * wk + 0.1 * wn); }
   // windows & lamps glow as it gets dark (indoors: always a little warm light from lamps)
   const g = indoor ? 0.75 : wn * 0.9 + wk * 0.45;
   glowMat.color.setHex(0x3a4a5c).lerp(_cc.setHex(0xffd27a), g);

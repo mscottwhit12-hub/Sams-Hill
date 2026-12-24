@@ -29,7 +29,7 @@ const glowHalo = (x, y, z, s, col = 0xffd27a) => { const m = new THREE.Mesh(new 
 const tvMat = new THREE.MeshBasicMaterial({ color: 0x5fb6ff });
 const dayMat = new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false });
 let statsRun = null;   // per-run counters (missions read these)
-const bump = (k, n = 1) => { if (statsRun) statsRun[k] = (statsRun[k] || 0) + n; };
+const bump = (k, n = 1) => { if (statsRun) { statsRun[k] = (statsRun[k] || 0) + n; pounceGain(k, n); } };
 // ---------------------------------------------------------------- backyard
 // trees: trunk up to the boughs, then the canopy (a bit inside the leaves — brushing foliage is fine) up to the real treetop
 OBJ.pine = { geo: [pineGeo(11), pineGeo(12)], parts: [{ kind: 'c', r: 0.38, bot: 0, top: 1.1 }, { kind: 'c', r: 1.15, bot: 1.1, top: 4.3 }, { kind: 'c', r: 0.85, bot: 4.3, top: 7.4 }, { kind: 'c', r: 0.4, bot: 7.4, top: 10.4 }], upright: true };
@@ -274,7 +274,7 @@ function tickPU(dt) {
   if (shieldT > 0) { shieldT -= dt; if (shieldT <= 0) shieldMesh.visible = false; }
   if (shieldMesh.visible) { cat.body.getWorldPosition(_v); shieldMesh.position.copy(_v); shieldMesh.rotation.y += dt; shieldMesh.material.opacity = 0.18 + 0.06 * Math.sin(animTime * 6) + (shieldT < 2 ? 0.15 * Math.sin(animTime * 25) : 0); }
   if (Math.floor(animTime * 10) !== tickPU.k) { tickPU.k = Math.floor(animTime * 10); updatePUHud(); }
-  if (magnetT > 0) for (const o of obstacles) {
+  if (magnetT > 0 || PO.t > 0) for (const o of obstacles) {
     if (o.type !== 'can' || o.dead || o.z < -14 || o.z > 1.5) continue;
     const dx = px - o.x, dy = h + 0.7 - o.y, dz = -o.z, d = Math.hypot(dx, dy, dz);
     if (d < 1.0) { grabCan(o); continue; }
@@ -286,7 +286,7 @@ function tickPU(dt) {
 function smashObs(o) {
   o.dead = true; o.fly = { vx: (o.x - px) * 3 + rand(-3, 3), vy: rand(7, 11), vz: -speed * 0.6, sx: rand(-6, 6), sz: rand(-6, 6) };
   sfx2.smash(); camFx.trauma += 0.25; emitDust(20, o.x, surfY(o.x, o.z) + 0.5, o.z, 1.6);
-  if (catnipT <= 0 && shieldT > 0) { shieldT = 0; shieldMesh.visible = false; invulnT = 1; sfx2.pop(); toast('📦 Box fort saved you!'); }
+  if (catnipT <= 0 && PO.t <= 0 && shieldT > 0) { shieldT = 0; shieldMesh.visible = false; invulnT = 1; sfx2.pop(); toast('📦 Box fort saved you!'); }
   bump('smash');
 }
 function grabCan(o) { o.dead = true; o.mesh.visible = false; cans++; $('gifts').textContent = cans; sfx.can(); bump('cans'); }
@@ -698,13 +698,13 @@ function envFrame(dt) {
   if (DECOR.tiki) DECOR.tiki.im.visible = DECOR.tiki.active && nightK > 0.3;   // tiki torches come out after dusk
   if (ENV.indoor) {
     zoneK += (zoneAt(0) - zoneK) * damp(3, dt);
-    hemi.intensity = lerp(1.6, 1.05, zoneK); hemi.color.setHex(0xfff1dc).lerp(_tmpC.setHex(0xd7e0ea), zoneK);
-    sun.intensity = lerp(1.6, 1.0, zoneK);
+    hemi.intensity = lerp(2.0, 1.75, zoneK); hemi.color.setHex(0xfff1dc).lerp(_tmpC.setHex(0xd7e0ea), zoneK);
+    sun.intensity = lerp(1.9, 1.7, zoneK);
     glowMat.color.setHex(0xfff0cf); haloMat.opacity = 0.2;
     U.uNight.value = 0;
   }
   if (ENV.indoor) dayMat.color.copy(SKYU.uHor.value).lerp(_cc.setHex(0xfff6dc), 0.55);
-  fill.intensity = ENV.indoor ? 0.4 : nightK * 1.6;
+  fill.intensity = ENV.indoor ? 0.7 : nightK * 2.2;
   cat.head.getWorldPosition(fill.position); fill.position.y += 1.2; fill.position.z += 1.2;
   placeSky(camera.position, ENV.indoor, curStage);
   updateParticles(dt, state === 'play' ? speed * dt : 0);

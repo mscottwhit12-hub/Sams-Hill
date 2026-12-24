@@ -13,6 +13,7 @@ function merge2(main, glow) {
   nor.set(a.attributes.normal.array); nor.set(b.attributes.normal.array, n1 * 3);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  { const d = new Int8Array((n1 + n2) * 3); d.set(a.attributes.aDir.array); d.set(b.attributes.aDir.array, n1 * 3); g.setAttribute('aDir', new THREE.BufferAttribute(d, 3, true)); }
   g.addGroup(0, n1, 0); g.addGroup(n1, n2, 1); g.computeBoundingSphere();
   return g;
 }
@@ -31,33 +32,33 @@ const WOOD = 0x8b5a2b, WOOD_D = 0x6b4423, WOOD_L = 0xb07c4a, WHITE = 0xf3f0e8;
 
 // ---------------------------------------------------------------- trees (New England)
 function pineGeo(seed) {
-  const s = k => hash3(seed, k, 9.1), parts = [cylP(6, 0x5c3b22, 0.28, 0.36, 2.4, 0, 1.2, 0)];
-  const tiers = 5;
-  for (let i = 0; i < tiers; i++) {
-    const t = i / (tiers - 1), r = lerp(2.6, 0.7, t), y = 2 + i * 1.55;
-    parts.push(P(new THREE.ConeGeometry(1, 1, 7), (c, x, yy, z) => jit(c, 0x2f5d3a, 0x376b42, x, yy, z), (s(i) - 0.5) * 0.2, y + 1.1, 0, 0, s(i + 9) * 3, 0, r, 2.6, r));
+  const s = k => hash3(seed, k, 9.1), parts = trunkParts(0x5c3b22, 0.36, 0.2, 5, seed);
+  const tiers = 8;
+  for (let i = 0; i < tiers; i++) {   // drooping, ragged-edged boughs
+    const t = i / (tiers - 1), r = lerp(2.6, 0.55, Math.pow(t, 0.9)), y = 2.1 + i * 0.98, n = 14, g = new THREE.ConeGeometry(1, 1, n, 1, true), p = g.attributes.position;
+    for (let v = 0; v < p.count; v++) if (p.getY(v) < 0) { const a = Math.round((Math.atan2(p.getZ(v), p.getX(v)) / TAU + 1) * n) % n, k = a % 2 ? 0.74 + 0.1 * hash3(a, i, seed) : 1 + 0.12 * hash3(a, i, seed); p.setXYZ(v, p.getX(v) * k, -0.5 - (a % 2 ? -0.14 : 0.1), p.getZ(v) * k); }
+    parts.push(P(g, (c, x, yy, z) => { const e = Math.hypot(x, z) / r; jit(c, 0x2b5636, 0x366a41, x, yy, z); if (e > 0.55) c.lerp(_tmpC.setHex(0x5f9a55), 0.32); }, (s(i) - 0.5) * 0.15, y + 0.9, 0, (s(i + 20) - 0.5) * 0.08, s(i + 9) * 3, 0, r, 1.9, r));
+    parts.push(P(new THREE.ConeGeometry(1, 1, 8, 1, true), 0x1f4029, 0, y + 0.66, 0, 0, s(i) * 3, 0, r * 0.82, 1.25, r * 0.82));
   }
+  parts.push(P(Gx.cone4, 0x5f9a55, 0, 10.4, 0, 0, 0, 0, 0.16, 0.9, 0.16));
   return merge(parts, 0.1);
 }
 function oakGeo(seed) {
-  const s = k => hash3(seed, k, 4.4), leaf = (c, x, y, z) => { const h = hash3(x, y, z); c.setHex(h < 0.35 ? 0x4a7d32 : h < 0.7 ? 0x5b8f3c : 0x3f6f2a); if (y > 7) c.lerp(_tmpC.setHex(0x86b356), 0.3); };
-  const parts = [cylP(7, 0x5a4330, 0.42, 0.6, 4.2, 0, 2.1, 0), cylP(6, 0x5a4330, 0.18, 0.3, 2.6, 0.9, 4.6, 0, 0, 0, -0.7), cylP(6, 0x5a4330, 0.16, 0.28, 2.4, -0.8, 4.8, 0.3, 0.3, 0, 0.6)];
-  const blobs = [[0, 7, 0, 2.6], [1.9, 6.2, 0.4, 1.9], [-1.9, 6.4, -0.3, 2], [0.4, 6, 1.7, 1.7], [-0.5, 6.1, -1.7, 1.8], [0.6, 8.4, -0.2, 1.6]];
-  blobs.forEach((b, i) => parts.push(P(Gx.ico1, leaf, b[0], b[1], b[2], s(i), s(i + 3), 0, b[3] * 1.05, b[3] * 0.8, b[3])));
+  const s = k => hash3(seed, k, 4.4), parts = trunkParts(0x5a4330, 0.6, 0.36, 4.4, seed);
+  [[1.3, 5.2, 0.1, 0, -0.85], [-1.2, 5.3, 0.3, 0.3, 0.75], [0.2, 5.4, -1, -0.7, 0.05], [0.3, 5.3, 1, 0.7, -0.1]].forEach(b => parts.push(cylP(7, 0x5a4330, 0.12, 0.27, 2.9, b[0] * 0.75, b[1] - 0.5, b[2] * 0.75, b[3], 0, b[4])));
+  foliage(parts, [[0, 7, 0, 2.5], [1.9, 6.2, 0.4, 1.8], [-1.9, 6.4, -0.3, 1.9], [0.4, 6, 1.7, 1.65], [-0.5, 6.1, -1.7, 1.7], [0.6, 8.4, -0.2, 1.5]], [0x3b6728, 0x4a7d32, 0x5b8f3c, 0x9cc65f], seed, 0.82);
   return merge(parts, 0.1);
 }
 function birchGeo(seed) {
-  const s = k => hash3(seed, k, 2.2), bark = (c, x, y, z) => c.setHex(hash3(Math.round(x * 9), Math.round(y * 3), Math.round(z * 9)) > 0.78 ? 0x2b2b2b : 0xeeeae0);
-  const leaf = (c, x, y, z) => jit(c, 0x8cc152, 0x9fd45f, x, y, z);
-  const parts = [P(new THREE.CylinderGeometry(0.18, 0.24, 6.5, 6, 6), bark, 0, 3.25, 0, 0, 0, 0.05), P(new THREE.CylinderGeometry(0.12, 0.16, 4.5, 6, 4), bark, 0.7, 3, 0.2, 0, 0, -0.18)];
-  [[0, 6.6, 0, 1.3], [0.9, 5.9, 0.3, 1.05], [-0.7, 5.6, -0.2, 1], [0.5, 7.3, 0, 0.9], [1.3, 4.8, 0.3, 0.8]].forEach((b, i) => parts.push(P(Gx.ico0, leaf, b[0], b[1], b[2], s(i), s(i + 1), 0, b[3] * 1.1, b[3] * 1.25, b[3])));
+  const bark = (c, x, y, z) => c.setHex(hash3(Math.round(x * 9), Math.round(y * 5), Math.round(z * 9)) > 0.82 ? 0x34302c : 0xe9e4d8);
+  const parts = [P(new THREE.CylinderGeometry(0.15, 0.24, 6.5, 8, 14), bark, 0, 3.25, 0, 0, 0, 0.05), P(new THREE.CylinderGeometry(0.1, 0.16, 4.5, 8, 10), bark, 0.7, 3, 0.2, 0, 0, -0.18), P(new THREE.CylinderGeometry(0.05, 0.08, 2, 6, 3), bark, -0.55, 5, 0, 0, 0, 0.7)];
+  foliage(parts, [[0, 6.6, 0, 1.25], [0.9, 5.9, 0.3, 1.0], [-0.7, 5.6, -0.2, 0.95], [0.5, 7.3, 0, 0.85], [1.3, 4.8, 0.3, 0.75]], [0x6da03f, 0x8cc152, 0x9fd45f, 0xd6ee8d], seed, 1.15);
   return merge(parts, 0.08);
 }
 function mapleGeo(seed, bare) {
-  const s = k => hash3(seed, k, 7.7), leaf = (c, x, y, z) => jit(c, 0x4f8f3a, 0x5fa043, x, y, z);
-  const parts = [cylP(7, 0x5d4632, 0.3, 0.42, 3.4, 0, 1.7, 0)];
-  if (bare) { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + s(i); parts.push(cylP(5, 0x5d4632, 0.06, 0.14, 3, Math.cos(a) * 0.8, 4.4, Math.sin(a) * 0.8, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5)); } }
-  else[[0, 5.4, 0, 2.2], [1.3, 4.8, 0.2, 1.5], [-1.3, 4.9, -0.2, 1.5], [0.2, 6.5, 0.1, 1.4]].forEach((b, i) => parts.push(P(Gx.ico1, leaf, b[0], b[1], b[2], s(i), s(i + 2), 0, b[3], b[3] * 0.85, b[3])));
+  const s = k => hash3(seed, k, 7.7), parts = trunkParts(0x5d4632, 0.42, 0.26, 3.5, seed);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + s(i); parts.push(cylP(6, 0x5d4632, bare ? 0.06 : 0.09, 0.15, 3, Math.cos(a) * 0.8, 4.4, Math.sin(a) * 0.8, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5)); if (bare) for (let j = 0; j < 3; j++) { const b = a + (s(i * 3 + j) - 0.5) * 1.6, h0 = 4.9 + j * 0.45; parts.push(cylP(5, 0x6b533d, 0.02, 0.05, 1.6, Math.cos(a) * (0.95 + j * 0.2) + Math.cos(b) * 0.4, h0 + 0.5, Math.sin(a) * (0.95 + j * 0.2) + Math.sin(b) * 0.4, Math.sin(b) * 0.7, 0, -Math.cos(b) * 0.7)); } }
+  if (!bare) foliage(parts, [[0, 5.4, 0, 2.1], [1.3, 4.8, 0.2, 1.4], [-1.3, 4.9, -0.2, 1.4], [0.2, 6.5, 0.1, 1.35], [0, 5, 1.2, 1.2]], [0x3f7a30, 0x4f8f3a, 0x5fa043, 0xa5d46a], seed, 0.86);
   return merge(parts, 0.08);
 }
 // ---------------------------------------------------------------- backyard props
@@ -99,9 +100,9 @@ function mergeKeep(parts) {
   for (const p of parts) (p.attributes.color ? painted : raw).push(p);
   const all = raw.length ? [merge(raw), ...painted] : painted;
   let n = 0; for (const p of all) n += p.attributes.position.count;
-  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
-  for (const p of all) { const pp = p.index ? p.toNonIndexed() : p; pos.set(pp.attributes.position.array, o * 3); col.set(pp.attributes.color.array, o * 3); o += pp.attributes.position.count; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), dir = new Int8Array(n * 3); let o = 0;
+  for (const p of all) { const pp = p.index ? p.toNonIndexed() : p; if (pp.attributes.aDir) dir.set(pp.attributes.aDir.array, o * 3); pos.set(pp.attributes.position.array, o * 3); col.set(pp.attributes.color.array, o * 3); o += pp.attributes.position.count; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aDir', new THREE.BufferAttribute(dir, 3, true));
   g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 function poolGeo() {
@@ -187,7 +188,7 @@ const gnomeGeo = () => merge([P(Gx.cone8, 0xd62828, 0, 1.15, 0, 0, 0, 0.1, 0.28,
 const grillGeo = () => merge([P(new THREE.SphereGeometry(0.62, 8, 4, 0, TAU, Math.PI / 2, Math.PI / 2), 0x1d1d22, 0, 2.0, 0), P(new THREE.SphereGeometry(0.62, 8, 3, 0, TAU, 0, Math.PI / 2), 0x26262c, 0, 2.02, 0), P(Gx.box, 0x9aa0a6, 0, 2.66, 0, 0, 0, 0, 0.3, 0.08, 0.08),
   ...[0, 1, 2].map(i => cylP(4, 0x6b6f75, 0.04, 0.04, 2, Math.cos(i * 2.1) * 0.35, 1.0, Math.sin(i * 2.1) * 0.35, Math.sin(i * 2.1) * 0.2, 0, -Math.cos(i * 2.1) * 0.2)), cylP(8, 0x6b6f75, 0.3, 0.3, 0.04, 0, 0.6, 0)]);
 const woodpileGeo = () => { const parts = []; for (let r = 0; r < 4; r++) for (let i = 0; i < 6 - r; i++) parts.push(P(new THREE.CylinderGeometry(0.22, 0.22, 2.3, 6), (c, x, y, z) => c.setHex(Math.abs(z) > 1.1 ? 0xd4a373 : 0x6b4423), (i - (5 - r) / 2) * 0.44, 0.22 + r * 0.38, 0, Math.PI / 2, 0, 0)); return merge(parts, 0.1); };
-const hydrangeaGeo = s => { const parts = [P(Gx.ico0, leafCol(0.6), 0, 0.55, 0, s, 1, 0, 0.95, 0.65, 0.85)]; for (let i = 0; i < 9; i++) parts.push(P(Gx.ico0, hash3(s, i, 4) > 0.5 ? 0x8fa8f0 : 0xb7a6ef, (hash3(s, i, 1) - 0.5) * 1.5, 0.7 + hash3(s, i, 2) * 0.45, (hash3(s, i, 3) - 0.5) * 1.2, i, 0, 0, 0.22)); return merge(parts); };
+const hydrangeaGeo = s => { const parts = [P(CLUMP[0], leafRamp([0x35703a, 0x3f7a3a, 0x4f8f45, 0x86bd62], 0.55, 0.7), 0, 0.55, 0, s, 1, 0, 0.95, 0.65, 0.85)]; for (let i = 0; i < 9; i++) parts.push(P(Gx.ico0, hash3(s, i, 4) > 0.5 ? 0x8fa8f0 : 0xb7a6ef, (hash3(s, i, 1) - 0.5) * 1.5, 0.7 + hash3(s, i, 2) * 0.45, (hash3(s, i, 3) - 0.5) * 1.2, i, 0, 0, 0.22)); return merge(parts); };
 function colonialGeo(body, trim = WHITE, door = 0xa4161a, shutter = 0x1d1d22, roofC = 0x3d3f45, wide = 1) {
   const W = 13 * wide, D = 9, H = 8.5;
   const clap = (c, x, y) => c.setHex(Math.floor(y * 1.6) % 2 ? body : _tmpC.setHex(body).multiplyScalar(0.93).getHex());
@@ -338,22 +339,39 @@ function wallClutterGeo(finished, seed) {   // along-the-wall props (bookcase, f
 // ---------------------------------------------------------------- neighbourhood
 function lampPostGeo() { return merge2([P(Gx.cyl8, 0x2b2d31, 0, 0.2, 0, 0, 0, 0, 0.35, 0.4, 0.35), cylP(6, 0x2b2d31, 0.08, 0.1, 7, 0, 3.6, 0), P(Gx.cone4, 0x2b2d31, 0, 7.75, 0, 0, Math.PI / 4, 0, 0.6, 0.45, 0.6)], [P(Gx.cyl6, 0, 0, 7.25, 0, 0, 0, 0, 0.42, 0.65, 0.42)]); }
 const mailboxGeo = s => merge([P(Gx.box, 0x6b4423, 0, 1.1, 0, 0, 0, 0, 0.18, 2.2, 0.18), P(new THREE.CylinderGeometry(0.35, 0.35, 1.1, 8, 1, false, 0, Math.PI), [0x1d1d22, 0x2a6fdb, 0xa4161a, 0x2a9d8f][s % 4], 0, 2.2, 0, Math.PI / 2, 0, Math.PI / 2), P(Gx.box, [0x1d1d22, 0x2a6fdb, 0xa4161a, 0x2a9d8f][s % 4], 0, 2.05, 0, 0, 0, 0, 0.7, 0.3, 1.1), P(Gx.box, 0xe63946, 0.38, 2.4, 0.2, 0, 0, 0, 0.04, 0.4, 0.12)]);
-const hedgeGeo = s => merge([P(new THREE.BoxGeometry(1.6, 1.6, 6, 2, 2, 4), (c, x, y, z) => jit(c, 0x3f7a3a, 0x4a8a44, Math.round(x * 2), Math.round(y * 2), Math.round(z * 2)), 0, 0.8, -3)]);
+const hedgeGeo = s => { const parts = [P(new THREE.BoxGeometry(1.3, 1.35, 5.8, 1, 1, 4), 0x2f6230, 0, 0.72, -3)]; const b = []; for (let i = 0; i < 9; i++) for (const y of [0.45, 1.15]) for (const sd of [-1, 1]) b.push([sd * 0.42, y + (hash3(i, y, sd) - 0.5) * 0.12, -0.35 - i * 0.66, 0.5]); b.forEach((q, i) => parts.push(P(CLUMP[i % 3], leafRamp([0x35703a, 0x3f7a3a, 0x4a8a44, 0x7db860], q[1], q[3]), q[0], q[1], q[2], i, i * 2, 0, q[3], q[3] * 0.9, q[3]))); return merge(parts); };
+// a proper wheel: rounded tyre, dished rim, spokes and hub, axle along x
+function wheelParts(parts, x, y, z, r, w, rim = 0xc4c9cf, tyre = 0x1b1b1f, spokes = 5) {
+  const sd = Math.sign(x) || 1;
+  parts.push(cylP(20, tyre, r, r, w * 0.7, x, y, z, 0, 0, Math.PI / 2), cylP(20, tyre, r * 0.93, r * 0.93, w, x, y, z, 0, 0, Math.PI / 2));
+  parts.push(cylP(16, 0x2c2e33, r * 0.66, r * 0.66, w * 1.03, x, y, z, 0, 0, Math.PI / 2), cylP(8, rim, r * 0.17, r * 0.2, 0.05, x + sd * (w * 0.55), y, z, 0, 0, Math.PI / 2), P(new THREE.TorusGeometry(1, 0.1, 5, 18), rim, x + sd * w * 0.51, y, z, 0, Math.PI / 2, 0, r * 0.62));
+  for (let i = 0; i < spokes; i++) { const a = i / spokes * TAU; parts.push(P(Gx.box, rim, x + sd * w * 0.53, y + Math.sin(a) * r * 0.34, z + Math.cos(a) * r * 0.34, -a, 0, 0, 0.05, r * 0.15, r * 0.56)); }
+}
+const extrudeZ = (pts, W, bev = 0.07) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))), { depth: W - bev * 2, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 2, curveSegments: 6 }); g.rotateY(Math.PI / 2); g.translate(-W / 2 + bev, 0, 0); return g; };
 function carGeo(paint, rare) {
-  const L = rare ? 6.6 : 6.4, W = rare ? 3.2 : 3, body = (c, x, y, z) => c.setHex(paint);
-  const parts = [], glow = [];
-  const prof = rare ? [[-3.3, 0.55], [-3.3, 1.5], [-1.5, 1.85], [-0.6, 2.9], [1.0, 3.0], [2.6, 2.1], [3.3, 2.0], [3.3, 0.55]] : [[-3.2, 0.6], [-3.2, 2.0], [-1.6, 2.3], [-0.9, 3.7], [1.2, 3.75], [2.1, 2.5], [3.2, 2.35], [3.2, 0.6]];
-  const sh = new THREE.Shape(prof.map(p => new THREE.Vector2(p[0], p[1])));
-  const g = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false }); g.rotateY(Math.PI / 2); g.translate(-W / 2, 0, 0);   // x→-z: front (first point) at +z
-  parts.push(P(g, body));
-  const wy = rare ? 2.45 : 3.0;
-  glow.push(P(Gx.box, 0, 0, wy, rare ? 0.2 : 0.15, rare ? -0.95 : -0.85, 0, 0, W * 0.86, rare ? 0.9 : 1.25, 0.05));
-  parts.push(P(Gx.box, 0x1d2a35, 0, wy, rare ? -1.4 : -1.6, rare ? 0.6 : 0.55, 0, 0, W * 0.84, 0.9, 0.05));
-  for (const s of [-1, 1]) parts.push(P(Gx.box, 0x1d2a35, s * (W / 2 + 0.01), wy - 0.05, -0.1, 0, 0, 0, 0.04, rare ? 0.6 : 0.9, rare ? 2.6 : 3.4));
-  for (const s of [-1, 1]) for (const z of [-2.1, 2.1]) parts.push(cylP(10, 0x18181b, 0.62, 0.62, 0.5, s * (W / 2 - 0.1), 0.62, z * (L / 6.4), 0, 0, Math.PI / 2), cylP(8, rare ? 0xffd166 : 0xb7bcc2, 0.32, 0.32, 0.52, s * (W / 2 - 0.08), 0.62, z * (L / 6.4), 0, 0, Math.PI / 2));
-  for (const s of [-1, 1]) { glow.push(P(Gx.box, 0, s * (W / 2 - 0.5), rare ? 1.25 : 1.55, L / 2 + 0.02, 0, 0, 0, 0.6, 0.25, 0.05)); parts.push(P(Gx.box, 0xc1121f, s * (W / 2 - 0.5), rare ? 1.3 : 1.6, -L / 2 - 0.02, 0, 0, 0, 0.6, 0.25, 0.05)); }
-  parts.push(P(Gx.box, 0x2b2b2b, 0, 0.75, L / 2 + 0.05, 0, 0, 0, W * 0.95, 0.35, 0.12), P(Gx.box, 0x2b2b2b, 0, 0.75, -L / 2 - 0.05, 0, 0, 0, W * 0.95, 0.35, 0.12));
-  if (rare) parts.push(P(Gx.box, 0x1d1d22, 0, 2.2, -3.1, 0, 0, 0, W * 0.9, 0.08, 0.6), P(Gx.box, 0x1d1d22, 0.9, 1.8, -3.1, 0, 0, 0, 0.08, 0.6, 0.1), P(Gx.box, 0x1d1d22, -0.9, 1.8, -3.1, 0, 0, 0, 0.08, 0.6, 0.1));
+  const L = rare ? 6.6 : 6.4, W = rare ? 3.2 : 3, wz = rare ? 2.17 : 2.05, wr = 0.62, parts = [], glow = [], dark = 0x15191f;
+  const arch = x => Array.from({ length: 9 }, (_, i) => { const a = Math.PI - i / 8 * Math.PI; return [x + Math.cos(a) * 0.78, 0.6 + Math.sin(a) * 0.76]; });
+  // lower body with real wheel arches; the shape's x runs front (−) to back (+)
+  const top = rare ? [[3.25, 1.2], [3.2, 1.95], [2.6, 2.02], [1.1, 2.05], [-1.4, 1.85], [-2.7, 1.52], [-3.25, 1.2]] : [[3.15, 1.1], [3.15, 2.05], [2.95, 2.3], [2.1, 2.42], [-1.6, 2.28], [-2.7, 2.08], [-3.1, 1.85], [-3.18, 1.1]];
+  parts.push(P(extrudeZ([[-L / 2 + 0.1, 0.5], ...arch(-wz), ...arch(wz), [L / 2 - 0.1, 0.5], ...top], W), paint));
+  // cabin: glass all round, painted roof and pillars, sides leaning in
+  const cab = rare ? [[-1.45, 1.8], [-0.45, 2.82], [0.95, 2.9], [2.5, 2.0]] : [[-1.55, 2.2], [-0.8, 3.52], [1.25, 3.58], [2.05, 2.36]], yT = rare ? 2.9 : 3.58, yB = rare ? 1.85 : 2.25;
+  const lean = g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - 0.15 * clamp((p.getY(i) - yB) / (yT - yB), 0, 1))); return g; };
+  parts.push(P(lean(extrudeZ(cab, W * 0.93, 0.05)), dark));
+  const roofY = yT + 0.04; parts.push(P(Gx.box, paint, 0, roofY, rare ? -0.25 : -0.22, rare ? 0.05 : 0.03, 0, 0, W * 0.8, 0.13, rare ? 1.5 : 2.15));
+  for (const sd of [-1, 1]) {
+    for (const [z, l, r] of rare ? [[0.95, 1.5, -0.8], [-1.7, 1.9, 0.52]] : [[1.17, 1.58, -0.52], [-0.25, 1.32, 0], [-1.62, 1.5, 0.6]]) parts.push(P(Gx.box, paint, sd * W * 0.432, (yB + yT) / 2, z, r, 0, sd * 0.155, 0.07, l, 0.12));
+    parts.push(P(Gx.box, 0xb9bec5, sd * W * 0.468, yB + 0.06, 0.1, 0, 0, 0, 0.05, 0.05, rare ? 2.8 : 3.4));   // belt trim
+    parts.push(P(Gx.box, 0x101216, sd * (W / 2 + 0.002), 1.5, 0.9, 0, 0, 0, 0.02, 1.35, 0.03), P(Gx.box, 0x101216, sd * (W / 2 + 0.002), 1.5, -0.55, 0, 0, 0, 0.02, 1.35, 0.03));   // door gaps
+    parts.push(P(Gx.box, 0xc4c9cf, sd * (W / 2 + 0.02), 1.86, -0.32, 0, 0, 0, 0.05, 0.07, 0.3), P(Gx.box, paint, sd * (W / 2 + 0.16), yB + 0.18, 1.35, 0, -sd * 0.2, 0, 0.3, 0.2, 0.14), P(Gx.box, 0x1b1d21, sd * (W / 2 + 0.01), 0.66, 0, 0, 0, 0, 0.06, 0.2, 2.4));
+    for (const z of [-wz, wz]) wheelParts(parts, sd * (W / 2 - 0.2), wr, z, wr, 0.42, rare ? 0xffd166 : 0xc4c9cf);
+    glow.push(P(Gx.box, 0, sd * (W / 2 - 0.5), rare ? 1.3 : 1.66, L / 2 - 0.02, 0, 0, 0, 0.62, 0.22, 0.12)); parts.push(P(Gx.box, 0x8f959c, sd * (W / 2 - 0.5), rare ? 1.3 : 1.66, L / 2 - 0.06, 0, 0, 0, 0.74, 0.34, 0.12));
+    parts.push(P(Gx.box, 0xc1121f, sd * (W / 2 - 0.42), rare ? 1.6 : 1.78, -L / 2 + 0.02, 0, 0, 0, 0.56, 0.3, 0.1), P(Gx.box, 0xff8c1a, sd * (W / 2 - 0.42), rare ? 1.4 : 1.56, -L / 2 + 0.02, 0, 0, 0, 0.56, 0.1, 0.1));
+  }
+  parts.push(P(Gx.box, 0x22252a, 0, 0.78, L / 2, 0, 0, 0, W * 0.94, 0.32, 0.2), P(Gx.box, 0x22252a, 0, 0.78, -L / 2, 0, 0, 0, W * 0.94, 0.32, 0.2), P(Gx.box, 0xf1f3f5, 0, 1.12, -L / 2 - 0.03, 0, 0, 0, 0.72, 0.3, 0.05));
+  for (let i = 0; i < 4; i++) parts.push(P(Gx.box, 0x14161a, 0, 1.12 + i * 0.11, L / 2 + 0.0, 0, 0, 0, W * 0.42, 0.05, 0.08));   // grille
+  if (rare) parts.push(P(Gx.box, 0x1d1d22, 0, 2.6, -3.0, 0.12, 0, 0, W * 0.92, 0.07, 0.6), P(Gx.box, 0x1d1d22, 0.9, 2.25, -3.0, 0, 0, 0, 0.08, 0.65, 0.12), P(Gx.box, 0x1d1d22, -0.9, 2.25, -3.0, 0, 0, 0, 0.08, 0.65, 0.12), P(Gx.box, 0x1d1d22, 0, 1.78, 1.9, 0.2, 0, 0, 0.5, 0.03, 2.2));
+  else parts.push(cylP(6, 0x22252a, 0.015, 0.025, 0.7, 0.8, 3.95, -1.1, -0.4, 0, 0));
   return merge2(parts, glow);
 }
 function walkerGeo(shirt, pants, skin, hair) {   // person built facing +z; limbs animated separately
@@ -419,20 +437,35 @@ function gateRanchGeo() {   // neighbourhood → fields: stone pillars, open ran
 }
 // ---------------------------------------------------------------- more props (fields, backyard, basement, neighbourhood)
 function cowGeo() {   // built facing +z; legs animated separately
-  const hide = (c, x, y, z) => c.setHex(hash3(Math.round(x * 2.2), Math.round(y * 2.2), Math.round(z * 2.2)) > 0.62 ? 0x2b2b2b : 0xf4f1ea);
+  const spots = [[0.7, 2.5, 0.7, 0.62], [-0.75, 2.2, -0.4, 0.66], [0.2, 2.85, -1.1, 0.6], [0.75, 2.0, -1.2, 0.45], [-0.6, 2.7, 1.0, 0.42], [0.3, 2.9, 2.0, 0.3]];
+  const hide = (c, x, y, z) => c.setHex(spots.some(q => Math.hypot(x - q[0], y - q[1], z - q[2]) < q[3] * (0.85 + 0.3 * hash3(Math.round(z * 3), Math.round(y * 3), 2))) ? 0x2d2a2a : 0xf3eee3);
+  const I2 = new THREE.IcosahedronGeometry(1, 2), barrel = new THREE.CapsuleGeometry(0.72, 1.55, 6, 14);
+  barrel.rotateX(Math.PI / 2); { const p = barrel.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > 0.42) p.setY(i, 0.42 + (p.getY(i) - 0.42) * 0.45); if (p.getY(i) < -0.4) p.setY(i, p.getY(i) * (1.06 + 0.06 * Math.cos(p.getZ(i)))); } }
+  const parts = [P(barrel, hide, 0, 2.2, 0), P(I2, hide, 0, 2.28, -0.95, 0, 0, 0, 0.7, 0.58, 0.55), P(I2, hide, 0, 2.2, 0.95, 0, 0, 0, 0.66, 0.66, 0.5), P(new THREE.CylinderGeometry(0.32, 0.5, 0.95, 10), hide, 0, 2.55, 1.4, 0.95, 0, 0),
+    P(I2, hide, 0, 2.78, 1.8, 0.35, 0, 0, 0.36, 0.4, 0.46), P(I2, hide, 0, 2.55, 2.12, 0.35, 0, 0, 0.27, 0.26, 0.34), P(I2, 0xe8a7a8, 0, 2.42, 2.36, 0.2, 0, 0, 0.29, 0.21, 0.19),
+    P(I2, 0xe8a7a8, 0, 1.5, -0.62, 0, 0, 0, 0.36, 0.24, 0.34), cylP(6, 0xf3eee3, 0.035, 0.05, 1.15, 0, 2.05, -1.55, 0.18, 0, 0), P(TUFT, 0x2d2a2a, 0, 1.42, -1.66, 0, 0, 0, 0.1, 0.2, 0.1),
+    P(new THREE.TorusGeometry(0.42, 0.04, 5, 14), 0xb3362b, 0, 2.42, 1.42, 0.6, 0, 0), P(Gx.cyl8, 0xf0c040, 0, 1.92, 1.66, 0, 0, 0, 0.11, 0.2, 0.11), P(Gx.ico0, 0x8a6a1a, 0, 1.8, 1.66, 0, 0, 0, 0.05), P(TUFT, 0xf3eee3, 0, 3.1, 1.72, 0, 0, 0, 0.16, 0.12, 0.16)];
+  for (const s of [-1, 1]) parts.push(P(Gx.cone8, 0xe9e2cf, s * 0.3, 3.18, 1.66, 0, 0, -s * 0.75, 0.055, 0.34, 0.055), P(I2, 0x2d2a2a, s * 0.48, 2.95, 1.62, 0, 0, -s * 0.35, 0.24, 0.08, 0.14), P(I2, 0xe8a7a8, s * 0.47, 2.93, 1.67, 0, 0, -s * 0.35, 0.17, 0.05, 0.1),
+    P(I2, 0x17171a, s * 0.28, 2.82, 2.02, 0, 0, 0, 0.055, 0.075, 0.06), P(Gx.ico0, 0xffffff, s * 0.31, 2.86, 2.07, 0, 0, 0, 0.018), P(Gx.ico0, 0x9c5a5c, s * 0.1, 2.45, 2.53, 0, 0, 0, 0.045, 0.035, 0.03));
+  for (let i = 0; i < 4; i++) parts.push(cylP(5, 0xd98e90, 0.03, 0.04, 0.16, (i % 2 ? 1 : -1) * 0.13, 1.25, -0.62 + (i < 2 ? 0.13 : -0.13)));
   return {
-    body: merge([P(new THREE.BoxGeometry(1.5, 1.3, 2.9, 3, 2, 4), hide, 0, 2.15, 0), P(Gx.box, hide, 0, 2.55, 1.75, 0, 0, 0, 0.8, 0.85, 0.9), P(Gx.box, 0xe8a0a6, 0, 2.25, 2.25, 0, 0, 0, 0.66, 0.45, 0.25),
-      P(Gx.cone4, 0xe9e2cf, 0.42, 3.05, 1.6, 0, 0, -1.1, 0.07, 0.3, 0.07), P(Gx.cone4, 0xe9e2cf, -0.42, 3.05, 1.6, 0, 0, 1.1, 0.07, 0.3, 0.07), P(Gx.box, 0x2b2b2b, 0.5, 2.8, 1.55, 0, 0, -0.4, 0.3, 0.12, 0.2), P(Gx.box, 0x2b2b2b, -0.5, 2.8, 1.55, 0, 0, 0.4, 0.3, 0.12, 0.2),
-      P(Gx.ico0, 0xe8a0a6, 0, 1.45, -0.6, 0, 0, 0, 0.3, 0.2, 0.3), cylP(4, 0x2b2b2b, 0.04, 0.04, 1.2, 0, 2.1, -1.55, 0.3, 0, 0), P(Gx.cone4, 0xd9c49a, 0, 2.2, 2.71, Math.PI / 2, 0, 0, 0.05, 0.2, 0.05), P(Gx.ico0, 0xffc93c, 0, 1.75, 1.55, 0, 0, 0, 0.14)], 0.04),
-    leg: merge([P(Gx.box, 0xf4f1ea, 0, -0.75, 0, 0, 0, 0, 0.32, 1.5, 0.32), P(Gx.box, 0x2b2b2b, 0, -1.48, 0, 0, 0, 0, 0.34, 0.12, 0.36)]),
+    body: merge(parts, 0.03),
+    leg: merge([P(new THREE.CylinderGeometry(0.25, 0.15, 0.85, 9), 0xf3eee3, 0, -0.35, 0), P(I2, 0xe9e3d6, 0, -0.78, 0.01, 0, 0, 0, 0.155), P(new THREE.CylinderGeometry(0.12, 0.13, 0.62, 9), 0xf3eee3, 0, -1.1, 0), P(new THREE.CylinderGeometry(0.15, 0.18, 0.17, 9), 0x2b2626, 0, -1.45, 0.02)], 0.03),
   };
 }
 function tractorGeo() {
-  const red = 0xc1121f, parts = [];
-  parts.push(P(Gx.box, red, 0, 2.0, 0.6, 0, 0, 0, 1.6, 1.4, 3.2), P(Gx.box, 0x1d1d22, 0, 2.0, 2.25, 0, 0, 0, 1.4, 1.1, 0.1), P(Gx.box, red, 0, 2.2, -1.5, 0, 0, 0, 2.2, 1.0, 1.6));
-  parts.push(P(Gx.box, 0x2b2d31, 0, 3.2, -1.6, 0, 0, 0, 1.6, 0.12, 1.4), cylP(6, 0x2b2d31, 0.08, 0.08, 1.7, 0.4, 3.4, 1.2), P(Gx.box, 0x6b4423, 0, 2.9, -1.45, 0, 0, 0, 0.9, 0.18, 0.8), P(Gx.box, 0x2b2d31, 0, 3.4, -1.0, 0.4, 0, 0, 0.5, 0.06, 0.5));
-  for (const s of [-1, 1]) { parts.push(cylP(12, 0x1d1d22, 1.35, 1.35, 0.8, s * 1.45, 1.35, -1.5, 0, 0, Math.PI / 2), cylP(8, 0xffc93c, 0.6, 0.6, 0.82, s * 1.45, 1.35, -1.5, 0, 0, Math.PI / 2), cylP(10, 0x1d1d22, 0.75, 0.75, 0.5, s * 1.0, 0.75, 1.6, 0, 0, Math.PI / 2), cylP(8, 0xffc93c, 0.35, 0.35, 0.52, s * 1.0, 0.75, 1.6, 0, 0, Math.PI / 2)); }
-  return merge(parts, 0.04);
+  const red = 0xc1121f, blk = 0x1f2024, parts = [];
+  parts.push(P(extrudeZ([[-2.2, 1.5], [-2.2, 2.45], [-1.9, 2.68], [1.0, 2.72], [1.0, 1.45]], 1.5, 0.09), red), P(Gx.box, blk, 0, 1.35, 0.6, 0, 0, 0, 1.1, 0.5, 3.4));
+  for (let i = 0; i < 6; i++) parts.push(P(Gx.box, 0x34373d, 0, 1.66 + i * 0.14, 2.26, 0, 0, 0, 1.05, 0.06, 0.06)); parts.push(P(Gx.box, 0xb9bec5, 0, 2.02, 2.24, 0, 0, 0, 1.2, 0.95, 0.04));
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 5; i++) parts.push(P(Gx.box, blk, s * 0.76, 2.2, 1.6 - i * 0.24, 0, 0, 0, 0.03, 0.4, 0.1));   // bonnet louvres
+    parts.push(P(new THREE.CylinderGeometry(1.58, 1.58, 0.92, 12, 1, true, -0.3, 2.1), red, s * 1.45, 1.35, -1.5, 0, 0, Math.PI / 2), P(Gx.cyl8, 0xfff0c0, s * 0.62, 2.35, 2.25, Math.PI / 2, 0, 0, 0.14, 0.12, 0.14));
+    wheelParts(parts, s * 1.45, 1.35, -1.5, 1.35, 0.72, 0xf0b429, blk, 7); wheelParts(parts, s * 1.0, 0.75, 1.6, 0.75, 0.46, 0xf0b429, blk, 6);
+    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; parts.push(P(Gx.box, 0x17181b, s * 1.45 + (i % 2 ? 0.17 : -0.17), 1.35 + Math.sin(a) * 1.35, -1.5 + Math.cos(a) * 1.35, -a, 0, 0, 0.4, 0.17, 0.1)); }   // lugs
+  }
+  parts.push(P(Gx.box, blk, 0, 2.35, -1.4, 0, 0, 0, 2.0, 0.22, 1.7), P(Gx.box, 0x2b2d31, 0, 3.0, -1.6, 0, 0, 0, 1.05, 0.2, 0.95), P(Gx.box, 0x2b2d31, 0, 3.4, -2.05, 0.15, 0, 0, 1.05, 0.75, 0.16), cylP(8, 0x5a5e66, 0.12, 0.16, 0.5, 0, 2.7, -1.6));
+  parts.push(cylP(8, 0x8f959c, 0.075, 0.075, 1.5, 0.42, 3.35, 1.1), cylP(8, 0x5a5e66, 0.13, 0.13, 0.6, 0.42, 3.15, 1.1), cylP(6, 0x3a3d43, 0.04, 0.04, 1.0, 0, 2.95, -0.55, 0.5, 0, 0), P(new THREE.TorusGeometry(0.34, 0.04, 6, 18), blk, 0, 3.35, -0.8, Math.PI / 2 + 0.5, 0, 0), P(Gx.box, blk, 0, 3.35, -0.8, 0.5, 0, 0, 0.64, 0.04, 0.06));
+  return merge(parts, 0.03);
 }
 const scarecrowGeo = () => merge([P(Gx.box, 0x7a5a3a, 0, 1.6, 0, 0, 0, 0, 0.16, 3.2, 0.16), P(Gx.box, 0x7a5a3a, 0, 2.6, 0, 0, 0, 0, 2.6, 0.14, 0.14), P(Gx.box, 0x2a6fdb, 0, 2.45, 0, 0, 0, 0, 0.9, 1.0, 0.4), P(Gx.box, 0xd62828, 0, 2.55, 0, 0, 0, 0, 2.2, 0.32, 0.38),
   P(Gx.ico1, 0xe9c46a, 0, 3.35, 0, 0, 0, 0, 0.36), P(Gx.cyl8, 0x8b5a2b, 0, 3.72, 0, 0, 0, 0, 0.75, 0.06, 0.75), P(Gx.cyl8, 0x8b5a2b, 0, 3.85, 0, 0, 0, 0, 0.38, 0.28, 0.38), P(Gx.box, 0x1d1d22, 0.12, 3.4, 0.33, 0, 0, 0, 0.07, 0.07, 0.03), P(Gx.box, 0x1d1d22, -0.12, 3.4, 0.33, 0, 0, 0, 0.07, 0.07, 0.03),
@@ -480,11 +513,18 @@ const treadmillGeo = () => merge([P(new THREE.BoxGeometry(2.0, 0.5, 6, 1, 1, 6),
 const dehumidGeo = () => merge([P(new THREE.BoxGeometry(1.2, 2.0, 0.9, 1, 3, 1), (c, x, y) => c.setHex(y > 0.9 ? 0xe9ecef : 0xdee2e6), 0, 1.0, 0), P(Gx.box, 0x6c757d, 0, 1.6, 0.46, 0, 0, 0, 0.9, 0.5, 0.02), P(Gx.box, 0x5bc0eb, 0.35, 1.95, 0.46, 0, 0, 0, 0.15, 0.1, 0.02), ...[-0.45, 0.45].map(x => cylP(6, 0x1d1d22, 0.08, 0.08, 0.1, x, 0.06, 0.35, 0, 0, Math.PI / 2))]);
 const toolchestGeo = () => merge([P(new THREE.BoxGeometry(2.4, 3.6, 1.5, 1, 6, 1), (c, x, y) => c.setHex(Math.floor(y * 1.7) % 2 ? 0xc1121f : 0xa4161a), 0, 1.85, 0), ...[0, 1, 2, 3, 4, 5].map(i => P(Gx.box, 0xced4da, 0, 0.5 + i * 0.6, 0.77, 0, 0, 0, 1.6, 0.06, 0.04)), ...[-1, 1].flatMap(x => [cylP(6, 0x1d1d22, 0.1, 0.1, 0.12, x, 0.1, 0.5, 0, 0, Math.PI / 2), cylP(6, 0x1d1d22, 0.1, 0.1, 0.12, x, 0.1, -0.5, 0, 0, Math.PI / 2)]), P(Gx.box, 0x6c757d, -0.6, 3.75, 0, 0, 0.3, 0, 0.9, 0.2, 0.3)]);
 function boxTruckGeo() {
-  const parts = [], glow = [];
-  parts.push(P(new THREE.BoxGeometry(3.4, 4.6, 9, 2, 3, 6), (c, x, y, z) => c.setHex(Math.abs(y - 3.2) < 0.35 ? 0x2a6fdb : 0xf1f3f5), 0, 3.1, -1.6));
-  parts.push(P(Gx.box, 0xf1f3f5, 0, 2.2, 4.2, 0, 0, 0, 3.2, 2.6, 2.4), P(Gx.box, 0x1d2a35, 0, 3.05, 5.42, 0, 0, 0, 2.9, 0.9, 0.05), P(Gx.box, 0x2b2b2b, 0, 0.8, 5.45, 0, 0, 0, 3.2, 0.4, 0.15));
-  for (const s of [-1, 1]) for (const z of [-4.5, -2.5, 4.0]) parts.push(cylP(10, 0x18181b, 0.7, 0.7, 0.5, s * 1.45, 0.7, z, 0, 0, Math.PI / 2), cylP(8, 0xb7bcc2, 0.35, 0.35, 0.52, s * 1.48, 0.7, z, 0, 0, Math.PI / 2));
-  for (const s of [-1, 1]) glow.push(P(Gx.box, 0, s * 1.2, 1.6, 5.45, 0, 0, 0, 0.5, 0.3, 0.05));
+  const parts = [], glow = [], W1 = 0xeef0f2;
+  parts.push(P(new THREE.BoxGeometry(3.3, 4.4, 8.9, 1, 1, 1), W1, 0, 3.1, -1.6));
+  for (const y of [0.92, 5.28]) for (const s of [-1, 1]) parts.push(P(Gx.box, 0xb9bec5, s * 1.66, y, -1.6, 0, 0, 0, 0.12, 0.16, 9.02)); for (const s of [-1, 1]) for (const z of [-6.06, 2.86]) parts.push(P(Gx.box, 0xb9bec5, s * 1.66, 3.1, z, 0, 0, 0, 0.12, 4.4, 0.14));
+  for (const s of [-1, 1]) { parts.push(P(Gx.box, 0x2a6fdb, s * 1.665, 3.0, -1.6, 0, 0, 0, 0.05, 0.7, 8.7), P(Gx.box, 0xffb703, s * 1.668, 2.5, -1.6, 0, 0, 0, 0.05, 0.16, 8.7)); for (let i = 0; i < 11; i++) parts.push(P(Gx.box, 0xdfe3e7, s * 1.655, 3.1, -5.8 + i * 0.84, 0, 0, 0, 0.05, 4.2, 0.05)); }
+  for (let i = 0; i < 8; i++) parts.push(P(Gx.box, i % 2 ? 0xdde1e5 : 0xcfd4d9, 0, 1.25 + i * 0.52, -6.07, 0, 0, 0, 2.9, 0.48, 0.06)); parts.push(P(Gx.box, 0x5a5e66, 0, 1.35, -6.13, 0, 0, 0, 0.7, 0.1, 0.06));   // roll-up door
+  parts.push(P(extrudeZ([[-5.38, 0.75], [-5.4, 2.1], [-5.05, 2.35], [-4.6, 3.5], [-2.95, 3.5], [-2.95, 0.75]], 3.1, 0.09), W1), P(Gx.box, 0x15191f, 0, 2.95, 4.86, -0.37, 0, 0, 2.7, 1.12, 0.06));
+  for (const s of [-1, 1]) {
+    parts.push(P(Gx.box, 0x15191f, s * 1.56, 2.85, 4.0, 0, 0, 0, 0.04, 0.85, 1.05), P(Gx.box, 0x9aa0a7, s * 1.57, 1.95, 3.6, 0, 0, 0, 0.06, 0.07, 0.3), P(Gx.box, 0x22252a, s * 1.8, 2.75, 4.65, 0, 0, 0, 0.14, 0.7, 0.3), P(Gx.box, 0x101216, s * 1.555, 2.0, 3.35, 0, 0, 0, 0.02, 2.4, 0.03));
+    for (const z of [-4.5, -2.9, 4.05]) wheelParts(parts, s * 1.4, 0.7, z, 0.7, 0.46);
+    glow.push(P(Gx.box, 0, s * 1.15, 1.45, 5.42, 0, 0, 0, 0.55, 0.3, 0.1)); parts.push(P(Gx.box, 0xc1121f, s * 1.4, 1.0, -6.1, 0, 0, 0, 0.4, 0.22, 0.08));
+  }
+  parts.push(P(Gx.box, 0x22252a, 0, 0.8, 5.42, 0, 0, 0, 3.15, 0.42, 0.22), P(Gx.box, 0x22252a, 0, 0.62, -1.4, 0, 0, 0, 1.3, 0.5, 9.2), P(Gx.box, 0x22252a, 0, 0.72, -6.15, 0, 0, 0, 3.0, 0.2, 0.3)); for (let i = 0; i < 4; i++) parts.push(P(Gx.box, 0x14161a, 0, 1.25 + i * 0.16, 5.42, 0, 0, 0, 1.4, 0.07, 0.08));
   return merge2(parts, glow);
 }
 const kiddiePoolGeo = () => merge([P(new THREE.TorusGeometry(1.45, 0.32, 6, 16), (c, x, y, z) => c.setHex(Math.floor((Math.atan2(z, x) + 4) * 2) % 2 ? 0x5bc0eb : 0xffd166), 0, 0.32, 0, Math.PI / 2, 0, 0), P(Gx.cyl10, 0x8ecae6, 0, 0.18, 0, 0, 0, 0, 1.45, 0.1, 1.45), P(Gx.ico1, 0xffd166, 0.5, 0.42, 0.3, 0, 0, 0, 0.22), P(Gx.ico0, 0xf77f00, 0.72, 0.5, 0.3, 0, 0, 0, 0.08)]);
