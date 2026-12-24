@@ -162,14 +162,15 @@ $('settings').addEventListener('click', e => {
 });
 $('resetBtn').onclick = () => {
   const b = $('resetBtn'); if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = 'Tap again to erase everything'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'Reset progress'; }, 2500); return; }
-  for (const k of ['prog', 'wallet', 'items', 'equip', 'best', 'pu']) { try { localStorage.removeItem('ss_' + k); } catch (e) {} }
-  location.reload();
+  for (const k of ['prog', 'wallet', 'items', 'equip', 'best', 'pu']) { delete SAVE[k]; try { localStorage.removeItem('ss_' + k); } catch (e) {} }
+  wwFlush(); setTimeout(() => location.reload(), 600);   // give the cleared save a moment to reach Wispwoods
 };
 
 // ---------------- gamepad (Xbox layout) ----------------
 const pad = { prev: [], steer: 0, up: false, down: false, any: false };
 function pollPad() {
-  const gps = navigator.getGamepads ? navigator.getGamepads() : []; let g = null;
+  let gps = []; try { gps = navigator.getGamepads ? navigator.getGamepads() || [] : []; } catch (e) {}   // blocked in some frames: just no gamepad
+  let g = null;
   for (const p of gps) if (p && p.connected) { g = p; break; }
   pad.any = !!g; if (!g) { pad.steer = 0; pad.up = pad.down = false; return; }
   const B = i => !!(g.buttons[i] && g.buttons[i].pressed), edge = i => B(i) && !pad.prev[i];
