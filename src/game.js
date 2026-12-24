@@ -88,6 +88,65 @@ const renderer = (() => {
   }
   throw new Error('WebGL is not available in this browser (3D graphics are turned off or blocked).');
 })();
+// ---- graphics self-check: catch shader failures, lost contexts and a blank picture, step down, and say what happened ----
+const GFX = { errs: [], lost: false, blank: 0, step: 0, next: 1.5, t: 0, box: null };
+renderer.debug.onShaderError = (gl, prog, vs, fs) => {
+  const l = [gl.getProgramInfoLog(prog), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  if (GFX.errs.length < 4) GFX.errs.push(l.slice(0, 200)); console.error('Sam shader error:', l);
+};
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); GFX.lost = true; gfxReport('The graphics card dropped the 3D picture (context lost). It may come back by itself.'); });
+renderer.domElement.addEventListener('webglcontextrestored', () => { GFX.lost = false; GFX.blank = 0; });
+function gfxInfo() {
+  const gl = renderer.getContext(); let gpu = '?';
+  try { const x = gl.getExtension('WEBGL_debug_renderer_info'); gpu = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) {}
+  const b = renderer.getDrawingBufferSize(new THREE.Vector2());
+  return `WebGL${renderer.capabilities.isWebGL2 ? 2 : 1} · ${gpu}\ncanvas ${b.x}×${b.y} · window ${innerWidth}×${innerHeight} · dpr ${devicePixelRatio} · step ${GFX.step} · lost ${GFX.lost}` + (GFX.errs.length ? '\nshader: ' + GFX.errs.join('\n') : '');
+}
+function gfxReport(msg) {
+  if (!GFX.box) {
+    GFX.box = document.createElement('div');
+    GFX.box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:98;max-width:620px;margin:auto;background:#FFF4E4;color:#2A1406;border:3px solid #4A2A14;border-radius:14px;padding:12px 14px;font:800 14px Nunito,system-ui,sans-serif';
+    GFX.box.innerHTML = '<b></b><pre style="white-space:pre-wrap;font:11px/1.4 ui-monospace,monospace;margin:6px 0 8px"></pre><button style="font:800 13px Nunito,sans-serif;padding:6px 14px;border-radius:9px;border:2px solid #4A2A14;background:#FFD166">Hide</button>';
+    GFX.box.querySelector('button').onclick = () => { GFX.box.style.display = 'none'; };
+    document.body.appendChild(GFX.box);
+  }
+  GFX.box.style.display = '';
+  GFX.box.querySelector('b').textContent = msg + ' Screenshot this and send it over.';
+  GFX.box.querySelector('pre').textContent = gfxInfo();
+}
+function recompileAll() { scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); }); }
+// is the picture one flat colour? (read straight after drawing, so no preserveDrawingBuffer needed)
+const _px = new Uint8Array(4);
+function frameIsBlank() {
+  const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+  if (w < 8 || h < 8) return true;
+  let lo = [255, 255, 255], hi = [0, 0, 0];
+  for (let i = 1; i <= 5; i++) for (let j = 1; j <= 5; j++) {
+    gl.readPixels(Math.floor(w * i / 6), Math.floor(h * j / 6), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, _px);
+    for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], _px[c]); hi[c] = Math.max(hi[c], _px[c]); }
+  }
+  return Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) < 6;
+}
+function gfxCheck(dt) {
+  if (GFX.step >= 4 || GFX.lost) return;
+  GFX.t += dt; if (GFX.t < GFX.next) return; GFX.next = GFX.t + 1;
+  fitView();
+  if (!frameIsBlank()) { GFX.blank = 0; return; }
+  if (++GFX.blank < 2) return;
+  GFX.blank = 0; GFX.step++; console.warn('Sam: blank picture, graphics step', GFX.step, gfxInfo());
+  if (GFX.step === 1) { renderer.shadowMap.enabled = false; recompileAll(); }                                  // shadow shaders are the usual casualty
+  else if (GFX.step === 2) { post.on = false; pixelRatio = 1; renderer.setPixelRatio(1); fitView(true); }
+  else if (GFX.step === 3) { sun.castShadow = false; recompileAll(); }
+  else gfxReport('Sam’s 3D picture isn’t drawing on this computer.');
+}
+// size from the window, but never 0 (an iframe can start out 0×0 before the page around it lays out)
+let _fitW = 0, _fitH = 0;
+function fitView(force) {
+  const w = innerWidth || document.documentElement.clientWidth || 0, h = innerHeight || document.documentElement.clientHeight || 0;
+  if (w < 2 || h < 2) return;
+  if (!force && w === _fitW && h === _fitH) return;
+  _fitW = w; _fitH = h; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h);
+}
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
@@ -99,7 +158,7 @@ const HORIZON = 0xd4ecf7;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(HORIZON);
 scene.fog = new THREE.Fog(HORIZON, 50, 165);
-const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.08, 1400);
+const camera = new THREE.PerspectiveCamera(64, (innerWidth || 16) / (innerHeight || 9), 0.08, 1400);
 scene.add(new THREE.HemisphereLight(0xfff6e8, 0x6b8f3a, 1.75));
 const sun = new THREE.DirectionalLight(0xfff0d2, 2.7);
 sun.castShadow = true;
@@ -1944,9 +2003,11 @@ function frame(now) {
   }
   DEBUG.js = (DEBUG.js || 0) * 0.95 + (performance.now() - t0) * 0.05;
   renderFrame();
+  gfxCheck(Math.min(raw, 0.1));
 }
 addEventListener('pointerdown', () => { try { window.focus(); } catch (e) {} }, { once: true });   // inside an iframe, take keyboard focus on the first click
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => fitView());
+if (window.ResizeObserver) new ResizeObserver(() => fitView()).observe(document.documentElement);
 
 buildCat();
 // pre-compile shader variants so nothing hitches mid-run
