@@ -40,25 +40,52 @@ const store = {
   get(k, d) { return Object.prototype.hasOwnProperty.call(SAVE, k) ? SAVE[k] : d; },
   set(k, v) { SAVE[k] = v; try { localStorage.setItem('ss_' + k, JSON.stringify(v)); } catch (e) {} wwSaveSoon(); }
 };
-// high scores: best distance per profile, plus a small family board on the results screen
+// high scores: one best distance per Wispwoods profile; a family board on the home screen and the results screen
+const WW_NAME = typeof window.__SS_PROFILE === 'string' ? window.__SS_PROFILE : null;
+let wwBoard = null;
+function renderBoard(el, list, note) {
+  if (!el || !Array.isArray(list) || !list.length) return;
+  el.replaceChildren(Object.assign(document.createElement('h3'), { textContent: 'Family best' }));
+  list.forEach((r, i) => {
+    const mine = WW_NAME && r.profile === WW_NAME;
+    const row = document.createElement('div'); row.className = 'brow' + (mine ? ' me' : '');
+    const n = document.createElement('span'); n.textContent = (i + 1) + '. ' + String(r.profile ?? '').slice(0, 24) + (mine ? ' (you)' : '');
+    const v = document.createElement('b'); v.textContent = Math.floor(+r.score || 0) + ' m';
+    row.append(n, v); el.append(row);
+  });
+  if (note) el.append(Object.assign(document.createElement('div'), { className: 'bnote', textContent: note }));
+  el.classList.remove('hidden');
+}
+function wwRefreshBoards(note) {
+  if (!WW || !WW.getScores) return Promise.resolve();
+  return Promise.resolve().then(() => WW.getScores(5)).then(list => {
+    if (!Array.isArray(list)) return;
+    wwBoard = list;
+    // a best set on another device (or before saves existed) counts here too
+    const me = WW_NAME && list.find(r => r.profile === WW_NAME);
+    if (me && Math.floor(+me.score || 0) > best) { best = Math.floor(+me.score); store.set('best', best); refreshMenu(); }
+    renderBoard($('mBoard'), list);
+    renderBoard($('oBoard'), list, note);
+  }).catch(() => {});
+}
 function wwSubmitScore(meters) {
   if (!WW || !WW.submitScore) return;
-  const board = $('oBoard');
-  try {
-    Promise.resolve(WW.submitScore(meters)).catch(() => {})
-      .then(() => WW.getScores ? WW.getScores(5) : null)
-      .then(list => {
-        if (!board || !Array.isArray(list) || !list.length) return;
-        board.replaceChildren(Object.assign(document.createElement('h3'), { textContent: 'Family best' }));
-        list.forEach((r, i) => {
-          const row = document.createElement('div'); row.className = 'brow';
-          const n = document.createElement('span'); n.textContent = (i + 1) + '. ' + String(r.profile ?? '').slice(0, 24);
-          const v = document.createElement('b'); v.textContent = Math.floor(+r.score || 0) + ' m';
-          row.append(n, v); board.append(row);
-        });
-        board.classList.remove('hidden');
-      }).catch(() => {});
-  } catch (e) {}
+  Promise.resolve().then(() => WW.submitScore(meters)).then(r => {
+    const top = wwBoard && wwBoard.length ? Math.floor(+wwBoard[0].score || 0) : 0;
+    const note = meters > top && wwBoard && wwBoard.length && wwBoard[0].profile !== WW_NAME ? '🏆 New family record!' : r && meters >= (+r.best || 0) && meters > 0 ? '★ Saved as your Wispwoods best' : '';
+    return wwRefreshBoards(note);
+  }, () => wwRefreshBoards()).catch(() => {});
+}
+function wwHello() {
+  if (!WW) return;
+  const el = $('mWho');
+  if (el) {
+    el.replaceChildren();
+    if (WW_NAME) el.append('Playing as ', Object.assign(document.createElement('b'), { textContent: WW_NAME.slice(0, 24) }), ' · progress saves to your profile');
+    else el.append('Progress saves to your Wispwoods profile');
+    el.classList.remove('hidden');
+  }
+  wwRefreshBoards();
 }
 const SHOP = {
   hats: [
@@ -1562,7 +1589,7 @@ function start() {
 }
 function toMenu() { state = 'menu'; resetRun(); idle.cur = 'stand'; idle.blend = 1; idle.left = 2; refreshMenu(); show('menu'); }
 function togglePause() {
-  if (state === 'play') { state = 'paused'; show('paused'); }
+  if (state === 'play') { state = 'paused'; show('paused'); wwFlush(); }
   else if (state === 'paused') { state = 'play'; show(null); lastTime = performance.now(); }
 }
 let crashMsg = '', crashRT = 0;
@@ -2018,7 +2045,7 @@ buildCat();
   renderer.compile(scene, camera);
   clearObs();
 }
-applySettings(); refreshMenu(); show('menu');
+applySettings(); refreshMenu(); show('menu'); wwHello();
 if (!store.get('tutDone', 0)) { state = 'tutorial'; showTutorial(); }
 if (isTouch) $('touchHint').classList.remove('hidden'); else $('touchHint').classList.add('hidden');
 renderer.setAnimationLoop(frame);

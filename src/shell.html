@@ -212,6 +212,8 @@ button.secondary{background:var(--wood);color:#fff;box-shadow:inset 0 3px 0 rgba
 #menu .card>h1{display:none}
 /* family high-score board (Wispwoods) */
 .board{margin-top:8px;padding:8px 10px;border-radius:12px;background:rgba(74,42,20,.32)}.board h3{margin:0 0 4px;color:var(--cream)}.brow{display:flex;justify-content:space-between;color:#FFF4E4;font-weight:900;font-size:14px;padding:2px 0}.brow b{font-family:'Lilita One',sans-serif;font-weight:400;color:#fff;text-shadow:var(--ol)}
+.brow.me{background:rgba(255,209,102,.28);border-radius:8px;margin:0 -6px;padding:2px 6px}.board .bnote{color:#FFE7B8;font-size:13px;font-weight:900;margin-top:4px}
+.who{margin:-2px 0 8px;padding:6px 10px;border-radius:10px;background:rgba(74,42,20,.32);color:#FFF4E4;font-size:14px;font-weight:900}.who b{color:#FFD166}
 /* results: four big numbers in a row */
 #over .card{width:min(620px,94vw)}
 .bigstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0 4px}
@@ -264,6 +266,7 @@ body.winter button,body.winter #btns div,body.winter #hud .chip{box-shadow:inset
 <div id="menu" class="panel side"><div id="logo" aria-hidden="true"><svg viewBox="0 0 150 58"><path d="M8 56 L28 6 L52 56 Z" fill="#D9A066" stroke="#1E2A3A" stroke-width="6" stroke-linejoin="round"/><path d="M22 50 L29 26 L40 50 Z" fill="#D2C9CF"/><path d="M78 56 L102 6 L122 56 Z" fill="#D9A066" stroke="#1E2A3A" stroke-width="6" stroke-linejoin="round"/><path d="M92 50 L102 26 L110 50 Z" fill="#D2C9CF"/></svg><span class="l1">SAM'S</span><span class="l2">SCRAMBLE</span></div><div class="card">
   <h1>Sam's Scramble</h1>
   <p class="small">How far down Sam's Hill can you get?</p>
+  <div id="mWho" class="who hidden"></div>
   <div class="lvl"><div class="badge"><small>LV</small><span id="lvlNum">1</span></div><div><b id="lvlRank">Kitten</b><span id="lvlDone">0/3 missions</span></div></div>
   <div id="nextCard" class="nc"></div>
   <h3>Your 3 missions <span class="small" style="text-transform:none;letter-spacing:0">— each pays 🥫, all 3 = level up</span></h3>
@@ -272,6 +275,7 @@ body.winter button,body.winter #btns div,body.winter #hud .chip{box-shadow:inset
   <div id="stageStrip"></div>
   <div class="stat"><span>Best run</span><b id="menuBest">0 m</b></div>
   <div class="stat"><span>Cans of food</span><b id="menuWallet">0</b></div>
+  <div id="mBoard" class="board hidden"></div>
   <div class="row" id="playRow"><button id="playBtn" class="big">Run!</button><button id="shopBtn" class="secondary">Shop</button><button id="setBtn" class="secondary" title="Settings">⚙️</button></div>
   <div class="row"><button id="guideBtn" class="secondary small-btn">📖 Guide</button><button id="tutAgain" class="secondary small-btn">❓ How to play</button></div>
   <div class="keys">
@@ -383,7 +387,9 @@ body.winter button,body.winter #btns div,body.winter #hud .chip{box-shadow:inset
     const ww = window.Wispwoods;
     if (!ww || typeof ww.load !== 'function') return run(null);
     setTimeout(() => run(null), 4000);
-    try { Promise.resolve(ww.load()).then(run, () => run(null)); } catch (e) { run(null); }
+    // who is signed in (for "Playing as …" and the board) and their cloud save, before the game starts
+    const who = Promise.resolve().then(() => ww.ready ? ww.ready() : null).then(r => { window.__SS_PROFILE = r && typeof r.profile === 'string' ? r.profile : null; }, () => {});
+    try { Promise.all([Promise.resolve(ww.load()), who]).then(([d]) => run(d), () => run(null)); } catch (e) { run(null); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
